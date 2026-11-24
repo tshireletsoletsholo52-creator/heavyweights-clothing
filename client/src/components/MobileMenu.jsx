@@ -66,9 +66,9 @@ export default function MobileMenu({ open, onClose }) {
         </div>
 
         <nav className="font-display" style={{ padding: '16px 24px', fontSize: 18 }}>
-          <Link to="/" onClick={onClose} style={linkStyle}>New</Link>
-          <Link to="/" onClick={onClose} style={linkStyle}>Apparel</Link>
-          <Link to="/" onClick={onClose} style={linkStyle}>Accessories</Link>
+          <Link to="/shop" onClick={onClose} style={linkStyle}>New</Link>
+          <Link to="/shop" onClick={onClose} style={linkStyle}>Apparel</Link>
+          <Link to="/shop?category=Accessories" onClick={onClose} style={linkStyle}>Accessories</Link>
         </nav>
 
         <div

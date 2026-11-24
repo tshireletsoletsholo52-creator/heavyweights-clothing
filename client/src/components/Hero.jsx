@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 export default function Hero() {
   return (
     <section className="relative bg-ink text-bone overflow-hidden">
@@ -16,12 +17,12 @@ export default function Hero() {
             Heavyweight fabrics, considered fits, made to be worn in. The new
             collection is live.
           </p>
-          <a
-            href="#shop"
-            className="inline-block bg-rust text-bone px-8 py-4 font-semibold uppercase tracking-wide text-sm w-fit hover:bg-bone hover:text-ink transition-colors"
-          >
-            Shop Now
-          </a>
+        <Link
+  to="/shop"
+  className="inline-block bg-rust text-bone px-8 py-4 font-semibold uppercase tracking-wide text-sm w-fit hover:bg-bone hover:text-ink transition-colors"
+>
+  Shop Now
+</Link>
         </div>
 
         {/* Image side, diagonal cut is the signature element */}

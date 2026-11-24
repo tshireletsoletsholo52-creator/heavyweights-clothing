@@ -21,6 +21,7 @@ model Product {
   variants    Variant[]
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+  active     Boolean   @default(true)
 }
 
 model Variant {
@@ -45,6 +46,7 @@ model Customer {
   password  String
   orders    Order[]
   createdAt DateTime @default(now())
+    role   String   @default("customer")
 }
 model Order {
   id            String      @id @default(cuid())
@@ -56,6 +58,9 @@ model Order {
   stripeSessionId String?   @unique
   shippingAddress Json?
   createdAt     DateTime    @default(now())
+    email             String?
+  shippingName        String?
+  trackingNumber    String?
 }
 
 model OrderItem {

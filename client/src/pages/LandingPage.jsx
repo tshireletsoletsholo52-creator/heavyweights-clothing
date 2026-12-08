@@ -41,6 +41,7 @@ export default function LandingPage() {
       <footer className="bg-ink text-bone px-6 md:px-10 py-10 flex flex-col md:flex-row justify-between gap-4 text-sm">
         <span className="font-display text-lg">HEAVYWEIGHTS</span>
         <span className="text-stone">© {new Date().getFullYear()} Heavyweights Clothing. Go heavy or go home.</span>
+        <Link to="/admin" className="text-stone hover:text-bone">Admin</Link>
       </footer>
     </div>
   );

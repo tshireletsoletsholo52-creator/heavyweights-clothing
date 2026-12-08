@@ -6,7 +6,8 @@ const SITE = process.env.CLIENT_URL || 'http://localhost:5173';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = (cents) => `$${(cents / 100).toFixed(2)}`; // change here when you move to ZAR
+const BASE = (process.env.BASE_CURRENCY || 'USD').toUpperCase();
+const money = (cents) => `${BASE === 'USD' ? '$' : BASE === 'ZAR' ? 'R' : BASE + ' '}${(cents / 100).toFixed(2)}`;
 const orderRef = (o) => `HW-${o.id.slice(-8).toUpperCase()}`;
 
 function layout(heading, inner) {
@@ -125,4 +126,40 @@ function sendRestock(to, variant, product) {
   });
 }
 
+function bankRows(bank) {
+  const rows = [
+    ['Account name', bank.accountName], ['Bank', bank.bank], ['Account number', bank.accountNumber],
+    ['Branch code', bank.branchCode], ['Account type', bank.accountType],
+  ].filter(([, v]) => v);
+  return `<table style="font-size:15px;border-collapse:collapse">${rows
+    .map(([k, v]) => `<tr><td style="padding:4px 16px 4px 0;color:#8A8578">${esc(k)}</td><td><strong>${esc(v)}</strong></td></tr>`)
+    .join('')}</table>`;
+}
+
+function sendEftInstructions(order, bank, holdDays) {
+  return send({
+    to: order.email,
+    subject: `Pay for order ${orderRef(order)} by EFT`,
+    html: layout(
+      'Complete your order by EFT',
+      `<p>Thanks! Order <strong>${orderRef(order)}</strong> is reserved for you. Please pay <strong>${money(order.totalAmount)}</strong> within ${holdDays} days.</p>
+       ${bankRows(bank)}
+       <p>Use this payment reference: <strong>${orderRef(order)}</strong></p>
+       <p>We'll email you as soon as the payment reflects, then ship your order.</p>
+       ${itemsTable(order)}`
+    ),
+  });
+}
+
+function sendEftAlert(order) {
+  return send({
+    to: process.env.ADMIN_NOTIFY_EMAIL,
+    subject: `New EFT order ${orderRef(order)}: awaiting payment`,
+    html: layout(
+      'New EFT order (not yet paid)',
+      `<p>Customer: ${esc(order.email)}. Stock is held. Mark it Paid in admin once the money arrives.</p>
+       ${itemsTable(order)}${button(`${SITE}/admin`, 'Open admin')}`
+    ),
+  });
+}
 module.exports = { sendOrderConfirmation, sendNewOrderAlert, sendShipped, sendRestock };

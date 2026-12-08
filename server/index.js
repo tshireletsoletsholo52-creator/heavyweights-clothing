@@ -18,15 +18,25 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
 const mailer = require('./email');
 const makeAdminRouter = require('./admin');
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+const adapter = new PrismaPg({
+  connectionString: process.env.DATABASE_URL,
+  connectionTimeoutMillis: 15000,
+  idleTimeoutMillis: 10000,
+  query_timeout: 15000,
+  keepAlive: true,
+  max: 5,
+});
 const prisma = new PrismaClient({ adapter });
 
 const app = express();
-const isProd = process.env.NODE_ENV === 'production';
+const isProd = process.env.NODE_ENV === 'production';                   
 
-// When deployed behind a proxy (Render, Railway, etc.) uncomment this so
+
+// Behind a host's proxy (Render, Railway, 
 // rate limiting sees real client IPs:
 // app.set('trust proxy', 1);
+
+if (isProd) app.set('trust proxy', 1);
 
 app.use(helmet());
 
@@ -37,7 +47,8 @@ app.use(
     origin(origin, cb) {
       if (!origin) return cb(null, true); // same-origin / server-to-server
       if (origin === process.env.CLIENT_URL) return cb(null, true);
-      if (!isProd && /^http:\/\/localhost:\d+$/.test(origin)) return cb(null, true);
+      if (!isProd) return cb(null, true);
+    
       return cb(new Error('Not allowed by CORS'));
     },
   })
@@ -90,6 +101,7 @@ async function fulfillOrder({ paymentRef, buyerEmail, name, address, amount, car
   } catch (err) {
     console.error('Order emails failed:', err);
   }
+  return res.status(500).send('Fulfilment failed');
 }
 
 // ---------- Stripe webhook (must come BEFORE express.json) ----------
@@ -148,6 +160,7 @@ const restockLimiter = rateLimit({
   message: { error: 'Too many requests. Please try again later.' },
 });
 app.use('/api', apiLimiter);
+
 
 // ---------- Auth helpers ----------
 function attachCustomer(req, res, next) {
@@ -290,31 +303,41 @@ app.get('/api/orders/me', requireAuth, async (req, res) => {
 // ---------- Catalog ----------
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
+
+const withTimeout = (promise, ms = 15000) =>
+  Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Database timeout')), ms)),
+  ]);
+
 app.get('/api/products', async (req, res) => {
   try {
-   const products = await prisma.product.findMany({
-  where: { active: true },
-  include: { variants: true },
-});
+    const products = await withTimeout(
+      prisma.product.findMany({ where: { active: true }, include: { variants: true } })
+    );
+    res.json(products);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to fetch products' });
+    console.error('GET /api/products failed:', err.message);
+    res.status(503).json({ error: 'The store is waking up. Please retry in a moment.' });
   }
 });
 
-app.get('/api/products/:slug', async (req, res) => {
+  app.get('/api/products/:slug', async (req, res) => {
   try {
-    const product = await prisma.product.findFirst({
-  where: { slug: req.params.slug, active: true },
-  include: { variants: true },
-});
+    const product = await withTimeout(
+      prisma.product.findFirst({
+        where: { slug: req.params.slug, active: true },
+        include: { variants: true },
+      })
+    );
     if (!product) return res.status(404).json({ error: 'Product not found' });
     res.json(product);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to fetch product' });
+    console.error('GET /api/products/:slug failed:', err.message);
+    res.status(503).json({ error: 'The store is waking up. Please retry in a moment.' });
   }
 });
+
 
 app.post('/api/restock-subscribe', restockLimiter, async (req, res) => {
   const parsed = restockSchema.safeParse(req.body);
@@ -422,8 +445,23 @@ app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ error: 'Something went wrong' });
 });
-
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => {
+
+app.listen(PORT, (err) => {
+  if (err) {
+    console.error(
+      'Failed to start server:',
+      err.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Free it and try again.` : err
+    );
+    process.exit(1);
+  }
   console.log(`Server running on http://localhost:${PORT}`);
 });
+
+process.on('unhandledRejection', (r) => console.error('Unhandled rejection:', r));
+process.on('uncaughtException', (e) => console.error('Uncaught exception:', e));
+
+// Keeps Neon's free database from going to sleep between requests
+setInterval(() => {
+  prisma.$queryRaw`SELECT 1`.catch(() => {});
+}, 4 * 60 * 1000);

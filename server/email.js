@@ -3,11 +3,12 @@ const { Resend } = require('resend');
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 const FROM = process.env.EMAIL_FROM || 'Heavyweights <onboarding@resend.dev>';
 const SITE = process.env.CLIENT_URL || 'http://localhost:5173';
+const BASE = (process.env.BASE_CURRENCY || 'USD').toUpperCase();
+const SYMBOLS = { USD: '$', ZAR: 'R', EUR: '€', GBP: '£' };
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const BASE = (process.env.BASE_CURRENCY || 'USD').toUpperCase();
-const money = (cents) => `${BASE === 'USD' ? '$' : BASE === 'ZAR' ? 'R' : BASE + ' '}${(cents / 100).toFixed(2)}`;
+const money = (minor) => `${SYMBOLS[BASE] ?? BASE + ' '}${(minor / 100).toFixed(2)}`;
 const orderRef = (o) => `HW-${o.id.slice(-8).toUpperCase()}`;
 
 function layout(heading, inner) {
@@ -74,6 +75,10 @@ async function send({ to, subject, html }) {
 
 function sendOrderConfirmation(order) {
   const addr = formatAddress(order);
+  const charged =
+    order.paymentMethod === 'paypal' && order.chargedValue
+      ? `<p style="color:#8A8578;font-size:13px">Charged by PayPal: ${esc(order.chargedCurrency)} ${esc(order.chargedValue)}</p>`
+      : '';
   return send({
     to: order.email,
     subject: `Order confirmed: ${orderRef(order)}`,
@@ -81,6 +86,7 @@ function sendOrderConfirmation(order) {
       'Thanks for your order',
       `<p>Your order <strong>${orderRef(order)}</strong> is confirmed. We'll email you again when it ships.</p>
        ${itemsTable(order)}
+       ${charged}
        ${addr ? `<p style="margin-top:20px"><strong>Shipping to</strong><br>${addr}</p>` : ''}`
     ),
   });
@@ -93,7 +99,7 @@ function sendNewOrderAlert(order) {
     subject: `New order ${orderRef(order)} (${money(order.totalAmount)})`,
     html: layout(
       'New order received',
-      `<p>Customer: ${esc(order.email || 'unknown')}</p>
+      `<p>Customer: ${esc(order.email || 'unknown')} · Paid by: ${esc(order.paymentMethod)}</p>
        ${itemsTable(order)}
        ${addr ? `<p style="margin-top:20px"><strong>Ship to</strong><br>${addr}</p>` : ''}
        ${button(`${SITE}/admin`, 'Open admin')}`
@@ -128,11 +134,17 @@ function sendRestock(to, variant, product) {
 
 function bankRows(bank) {
   const rows = [
-    ['Account name', bank.accountName], ['Bank', bank.bank], ['Account number', bank.accountNumber],
-    ['Branch code', bank.branchCode], ['Account type', bank.accountType],
+    ['Account name', bank.accountName],
+    ['Bank', bank.bank],
+    ['Account number', bank.accountNumber],
+    ['Branch code', bank.branchCode],
+    ['Account type', bank.accountType],
   ].filter(([, v]) => v);
   return `<table style="font-size:15px;border-collapse:collapse">${rows
-    .map(([k, v]) => `<tr><td style="padding:4px 16px 4px 0;color:#8A8578">${esc(k)}</td><td><strong>${esc(v)}</strong></td></tr>`)
+    .map(
+      ([k, v]) =>
+        `<tr><td style="padding:4px 16px 4px 0;color:#8A8578">${esc(k)}</td><td><strong>${esc(v)}</strong></td></tr>`
+    )
     .join('')}</table>`;
 }
 
@@ -162,4 +174,12 @@ function sendEftAlert(order) {
     ),
   });
 }
-module.exports = { sendOrderConfirmation, sendNewOrderAlert, sendShipped, sendRestock };
+
+module.exports = {
+  sendOrderConfirmation,
+  sendNewOrderAlert,
+  sendShipped,
+  sendRestock,
+  sendEftInstructions,
+  sendEftAlert,
+};

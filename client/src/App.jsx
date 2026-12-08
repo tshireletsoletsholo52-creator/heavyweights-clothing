@@ -3,7 +3,8 @@ import LandingPage from './pages/LandingPage';
 import ShopPage from './pages/ShopPage';
 import ProductDetailPage from './pages/ProductDetailPage';
 import CartPage from './pages/CartPage';
-import CheckoutSuccessPage from './pages/CheckoutSuccessPage';
+import CheckoutPage from './pages/CheckoutPage';
+import PaypalReturnPage from './pages/PaypalReturnPage';
 import AccountPage from './pages/AccountPage';
 import SearchPage from './pages/SearchPage';
 import AdminPage from './pages/AdminPage';
@@ -15,7 +16,8 @@ function App() {
       <Route path="/shop" element={<ShopPage />} />
       <Route path="/products/:slug" element={<ProductDetailPage />} />
       <Route path="/cart" element={<CartPage />} />
-      <Route path="/checkout/success" element={<CheckoutSuccessPage />} />
+      <Route path="/checkout" element={<CheckoutPage />} />
+      <Route path="/checkout/paypal-return" element={<PaypalReturnPage />} />
       <Route path="/account" element={<AccountPage />} />
       <Route path="/search" element={<SearchPage />} />
       <Route path="/admin" element={<AdminPage />} />

@@ -33,7 +33,7 @@ const productSchema = z.object({
 });
 
 const orderUpdateSchema = z.object({
-  status: z.enum(['paid', 'shipped', 'delivered', 'cancelled']).optional(),
+  status: z.enum(['awaiting_payment', 'paid', 'shipped', 'delivered', 'cancelled']).optional(),
   trackingNumber: z.string().trim().max(100).optional(),
 });
 
@@ -80,6 +80,7 @@ module.exports = function makeAdminRouter({ prisma, requireAdmin }) {
   router.get('/orders', async (req, res) => {
     try {
       const orders = await prisma.order.findMany({
+        where: { status: { not: 'pending' } }, // hide unfinished PayPal attempts
         include: orderInclude,
         orderBy: { createdAt: 'desc' },
         take: 200,
@@ -94,17 +95,26 @@ module.exports = function makeAdminRouter({ prisma, requireAdmin }) {
     const parsed = orderUpdateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: zerr(parsed) });
     try {
-      const current = await prisma.order.findUnique({ where: { id: req.params.id } });
+      const current = await prisma.order.findUnique({ where: { id: req.params.id }, include: orderInclude });
       if (!current) return res.status(404).json({ error: 'Order not found' });
+      const next = parsed.data.status;
 
-      const order = await prisma.order.update({
-        where: { id: req.params.id },
-        data: parsed.data,
-        include: orderInclude,
+      const order = await prisma.$transaction(async (tx) => {
+        // Cancelling an unpaid EFT order puts its reserved stock back
+        if (next === 'cancelled' && current.status === 'awaiting_payment') {
+          for (const i of current.items) {
+            await tx.variant.update({
+              where: { id: i.variantId },
+              data: { stock: { increment: i.quantity } },
+            });
+          }
+        }
+        return tx.order.update({ where: { id: current.id }, data: parsed.data, include: orderInclude });
       });
 
-      if (parsed.data.status === 'shipped' && current.status !== 'shipped') {
-        mailer.sendShipped(order).catch(console.error);
+      if (next === 'shipped' && current.status !== 'shipped') mailer.sendShipped(order).catch(console.error);
+      if (next === 'paid' && current.status === 'awaiting_payment') {
+        mailer.sendOrderConfirmation(order).catch(console.error);
       }
       res.json(order);
     } catch (err) {

@@ -95,6 +95,9 @@ function OrderCard({ order, onSaved }) {
           <p className="font-semibold">HW-{order.id.slice(-8).toUpperCase()}</p>
           <p className="text-stone text-sm">{new Date(order.createdAt).toLocaleString()}</p>
           <p className="text-sm">{order.email || 'No email'}</p>
+         <p className="text-xs text-stone">{order.paymentMethod} Â· {order.paymentNote}</p>
+
+
         </div>
         <p className="font-display text-xl">{money(order.totalAmount)}</p>
       </div>
@@ -115,7 +118,7 @@ function OrderCard({ order, onSaved }) {
 
       <div className="flex flex-wrap gap-2 items-center">
         <select className={`${input} sm:w-40`} value={status} onChange={(e) => setStatus(e.target.value)}>
-          {['paid', 'shipped', 'delivered', 'cancelled'].map((s) => (
+          {  ['awaiting_payment', 'paid', 'shipped', 'delivered', 'cancelled'].map((s) => (
             <option key={s}>{s}</option>
           ))}
         </select>

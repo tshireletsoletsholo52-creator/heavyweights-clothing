@@ -61,6 +61,11 @@ model Order {
     email             String?
   shippingName        String?
   trackingNumber    String?
+    paymentMethod   String  @default("stripe")
+  paymentNote     String?
+  chargedCurrency String?
+  chargedValue    String?
+
 }
 
 model OrderItem {
